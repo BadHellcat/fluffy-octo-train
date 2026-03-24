@@ -3,12 +3,47 @@ package api
 import (
 	"errors"
 	"fmt"
+	"log"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
 )
 
 const DateFormat = "20060102"
+
+func nextDateHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	nowStr := r.FormValue("now")
+	dateStr := r.FormValue("date")
+	repeatStr := r.FormValue("repeat")
+
+	var now time.Time
+	var err error
+	if nowStr == "" {
+		now = time.Now()
+	} else {
+		now, err = time.Parse(DateFormat, nowStr)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+	}
+
+	next, err := NextDate(now, dateStr, repeatStr)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	if _, err := w.Write([]byte(next)); err != nil {
+		log.Printf("failed to write response: %v", err)
+	}
+}
 
 func NextDate(now time.Time, dstart string, repeat string) (string, error) {
 	if repeat == "" {

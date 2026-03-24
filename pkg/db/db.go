@@ -27,12 +27,13 @@ func Init(dbFile string) error {
 
 	DB, err = sql.Open("sqlite", dbFile)
 	if err != nil {
-		return fmt.Errorf("ошибка открытия БД: %w", err)
+		return fmt.Errorf("failed to open database: %w", err)
 	}
 
 	if install {
 		if _, err = DB.Exec(schema); err != nil {
-			return fmt.Errorf("ошибка создания таблицы: %w", err)
+			DB.Close()
+			return fmt.Errorf("failed to create table: %w", err)
 		}
 	}
 

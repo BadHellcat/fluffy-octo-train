@@ -13,9 +13,9 @@ type TasksResp struct {
 func tasksHandler(w http.ResponseWriter, r *http.Request) {
 	search := r.FormValue("search")
 
-	tasks, err := db.Tasks(50, search)
+	tasks, err := db.Tasks(tasksLimit, search)
 	if err != nil {
-		writeJSON(w, map[string]string{"error": err.Error()})
+		writeErrorJSON(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	writeJSON(w, TasksResp{Tasks: tasks})

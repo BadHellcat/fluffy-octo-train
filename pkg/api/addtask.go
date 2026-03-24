@@ -13,12 +13,12 @@ func addTaskHandler(w http.ResponseWriter, r *http.Request) {
 	var task db.Task
 
 	if err := json.NewDecoder(r.Body).Decode(&task); err != nil {
-		writeJSON(w, map[string]string{"error": "ошибка десериализации JSON"})
+		writeErrorJSON(w, http.StatusBadRequest, "ошибка десериализации JSON")
 		return
 	}
 
 	if task.Title == "" {
-		writeJSON(w, map[string]string{"error": "Не указан заголовок задачи"})
+		writeErrorJSON(w, http.StatusBadRequest, "Не указан заголовок задачи")
 		return
 	}
 
@@ -30,14 +30,14 @@ func addTaskHandler(w http.ResponseWriter, r *http.Request) {
 
 	t, err := time.Parse(DateFormat, task.Date)
 	if err != nil {
-		writeJSON(w, map[string]string{"error": fmt.Sprintf("некорректная дата: %s", task.Date)})
+		writeErrorJSON(w, http.StatusBadRequest, fmt.Sprintf("некорректная дата: %s", task.Date))
 		return
 	}
 
 	if task.Repeat != "" {
 		_, err = NextDate(now, task.Date, task.Repeat)
 		if err != nil {
-			writeJSON(w, map[string]string{"error": fmt.Sprintf("некорректное правило повторения: %s", err.Error())})
+			writeErrorJSON(w, http.StatusBadRequest, fmt.Sprintf("некорректное правило повторения: %s", err.Error()))
 			return
 		}
 	}
@@ -53,7 +53,7 @@ func addTaskHandler(w http.ResponseWriter, r *http.Request) {
 
 	id, err := db.AddTask(&task)
 	if err != nil {
-		writeJSON(w, map[string]string{"error": err.Error()})
+		writeErrorJSON(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 

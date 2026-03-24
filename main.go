@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 
@@ -23,20 +24,17 @@ func main() {
 	}
 
 	if err := db.Init(dbFile); err != nil {
-		fmt.Println(err)
-		os.Exit(1)
+		log.Fatal(err)
 	}
 	defer db.DB.Close()
 
-	api.Init()
+	password := os.Getenv("TODO_PASSWORD")
+	api.Init(password)
 
 	webDir := "./web"
 
 	http.Handle("/", http.FileServer(http.Dir(webDir)))
 
-	fmt.Printf("Сервер запущен на порту %s\n", port)
-	if err := http.ListenAndServe(":"+port, nil); err != nil {
-		fmt.Printf("Ошибка запуска сервера: %v\n", err)
-		os.Exit(1)
-	}
+	fmt.Printf("server started on port %s\n", port)
+	log.Fatal(http.ListenAndServe(":"+port, nil))
 }

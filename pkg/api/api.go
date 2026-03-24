@@ -2,11 +2,15 @@ package api
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
-	"time"
 )
 
-func Init() {
+const tasksLimit = 50
+
+func Init(password string) {
+	todoPassword = password
+
 	http.HandleFunc("/api/nextdate", nextDateHandler)
 	http.HandleFunc("/api/signin", signinHandler)
 	http.HandleFunc("/api/task", auth(taskHandler))
@@ -25,37 +29,21 @@ func taskHandler(w http.ResponseWriter, r *http.Request) {
 	case http.MethodDelete:
 		deleteTaskHandler(w, r)
 	default:
-		http.Error(w, "метод не поддерживается", http.StatusMethodNotAllowed)
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 	}
 }
 
 func writeJSON(w http.ResponseWriter, data any) {
 	w.Header().Set("Content-Type", "application/json; charset=UTF-8")
-	json.NewEncoder(w).Encode(data)
+	if err := json.NewEncoder(w).Encode(data); err != nil {
+		log.Printf("failed to write JSON response: %v", err)
+	}
 }
 
-func nextDateHandler(w http.ResponseWriter, r *http.Request) {
-	nowStr := r.FormValue("now")
-	dateStr := r.FormValue("date")
-	repeatStr := r.FormValue("repeat")
-
-	var now time.Time
-	var err error
-	if nowStr == "" {
-		now = time.Now()
-	} else {
-		now, err = time.Parse(DateFormat, nowStr)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
-		}
+func writeErrorJSON(w http.ResponseWriter, statusCode int, msg string) {
+	w.Header().Set("Content-Type", "application/json; charset=UTF-8")
+	w.WriteHeader(statusCode)
+	if err := json.NewEncoder(w).Encode(map[string]string{"error": msg}); err != nil {
+		log.Printf("failed to write JSON response: %v", err)
 	}
-
-	next, err := NextDate(now, dateStr, repeatStr)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	w.Write([]byte(next))
 }

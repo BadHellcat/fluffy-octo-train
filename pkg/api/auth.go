@@ -5,16 +5,16 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
-	"os"
 
 	"github.com/golang-jwt/jwt/v5"
 )
 
 const jwtSecret = "todo-scheduler-secret"
 
+var todoPassword string
+
 func signinHandler(w http.ResponseWriter, r *http.Request) {
-	password := os.Getenv("TODO_PASSWORD")
-	if password == "" {
+	if todoPassword == "" {
 		writeJSON(w, map[string]string{"error": "Аутентификация не требуется"})
 		return
 	}
@@ -23,16 +23,16 @@ func signinHandler(w http.ResponseWriter, r *http.Request) {
 		Password string `json:"password"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeJSON(w, map[string]string{"error": "ошибка десериализации JSON"})
+		writeErrorJSON(w, http.StatusBadRequest, "ошибка десериализации JSON")
 		return
 	}
 
-	if req.Password != password {
-		writeJSON(w, map[string]string{"error": "Неверный пароль"})
+	if req.Password != todoPassword {
+		writeErrorJSON(w, http.StatusUnauthorized, "Неверный пароль")
 		return
 	}
 
-	hash := sha256.Sum256([]byte(password))
+	hash := sha256.Sum256([]byte(todoPassword))
 	hashStr := hex.EncodeToString(hash[:])
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
@@ -41,7 +41,7 @@ func signinHandler(w http.ResponseWriter, r *http.Request) {
 
 	tokenStr, err := token.SignedString([]byte(jwtSecret))
 	if err != nil {
-		writeJSON(w, map[string]string{"error": err.Error()})
+		writeErrorJSON(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
@@ -50,8 +50,7 @@ func signinHandler(w http.ResponseWriter, r *http.Request) {
 
 func auth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		password := os.Getenv("TODO_PASSWORD")
-		if password == "" {
+		if todoPassword == "" {
 			next(w, r)
 			return
 		}
@@ -81,7 +80,7 @@ func auth(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		hash := sha256.Sum256([]byte(password))
+		hash := sha256.Sum256([]byte(todoPassword))
 		hashStr := hex.EncodeToString(hash[:])
 
 		if claims["password_hash"] != hashStr {

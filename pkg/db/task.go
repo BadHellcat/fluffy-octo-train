@@ -1,9 +1,12 @@
 package db
 
 import (
+	"database/sql"
 	"fmt"
 	"time"
 )
+
+const DateFormat = "20060102"
 
 type Task struct {
 	ID      string `json:"id"`
@@ -15,36 +18,30 @@ type Task struct {
 
 func Tasks(limit int, search string) ([]*Task, error) {
 	var tasks []*Task
-	var rows interface {
-		Next() bool
-		Scan(dest ...any) error
-		Close() error
-		Err() error
-	}
+	var rows *sql.Rows
 	var err error
 
-	if search != "" {
-		// Проверяем, является ли search датой в формате DD.MM.YYYY
-		t, parseErr := time.Parse("02.01.2006", search)
-		if parseErr == nil {
-			date := t.Format("20060102")
-			rows, err = DB.Query(
-				`SELECT id, date, title, comment, repeat FROM scheduler WHERE date = ? ORDER BY date LIMIT ?`,
-				date, limit,
-			)
-		} else {
-			like := "%" + search + "%"
-			rows, err = DB.Query(
-				`SELECT id, date, title, comment, repeat FROM scheduler WHERE title LIKE ? OR comment LIKE ? ORDER BY date LIMIT ?`,
-				like, like, limit,
-			)
-		}
-	} else {
+	switch {
+	case search == "":
 		rows, err = DB.Query(
 			`SELECT id, date, title, comment, repeat FROM scheduler ORDER BY date LIMIT ?`,
 			limit,
 		)
+	case isDate(search):
+		t, _ := time.Parse("02.01.2006", search)
+		date := t.Format(DateFormat)
+		rows, err = DB.Query(
+			`SELECT id, date, title, comment, repeat FROM scheduler WHERE date = ? ORDER BY date LIMIT ?`,
+			date, limit,
+		)
+	default:
+		like := "%" + search + "%"
+		rows, err = DB.Query(
+			`SELECT id, date, title, comment, repeat FROM scheduler WHERE title LIKE ? OR comment LIKE ? ORDER BY date LIMIT ?`,
+			like, like, limit,
+		)
 	}
+
 	if err != nil {
 		return nil, err
 	}
@@ -65,6 +62,11 @@ func Tasks(limit int, search string) ([]*Task, error) {
 		tasks = []*Task{}
 	}
 	return tasks, nil
+}
+
+func isDate(s string) bool {
+	_, err := time.Parse("02.01.2006", s)
+	return err == nil
 }
 
 func AddTask(task *Task) (int64, error) {
